@@ -60,6 +60,9 @@ def _get_face_landmarker():
 def _background_warmup() -> None:
     global _warmup_done
     try:
+        from download_models import main as download_missing_models
+
+        download_missing_models()
         _get_face_landmarker()
         warmup_ai_models()
     finally:

@@ -3,8 +3,8 @@ title: VeriFace AI Verification Studio
 emoji: 🛡️
 colorFrom: green
 colorTo: gray
-sdk: docker
-app_port: 7860
+sdk: gradio
+app_file: app.py
 startup_duration_timeout: 30m
 pinned: false
 ---
