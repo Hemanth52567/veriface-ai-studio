@@ -14,7 +14,6 @@ if str(BACKEND_DIR) not in sys.path:
 
 import gradio as gr
 import gradio.routes as gr_routes
-from starlette.middleware.base import BaseHTTPMiddleware
 from app import _background_warmup, app as fastapi_app
 
 try:
@@ -55,6 +54,7 @@ _orig_create_app = gr_routes.App.create_app
 def _patched_create_app(*args, **kwargs):
     g_app = _orig_create_app(*args, **kwargs)
     g_app.add_middleware(_VeriFaceASGIMiddleware)
+    g_app.middleware_stack = None
     return g_app
 
 
@@ -63,5 +63,10 @@ gr_routes.App.create_app = _patched_create_app
 if __name__ == "__main__":
     threading.Thread(target=_background_warmup, daemon=True).start()
     _gr_app.launch(server_name="0.0.0.0", prevent_thread_lock=True)
+    srv = getattr(_gr_app, "server", None)
+    cfg = getattr(srv, "config", None)
+    if cfg is not None and getattr(cfg, "loaded_app", None) is not None:
+        if not isinstance(cfg.loaded_app, _VeriFaceASGIMiddleware):
+            cfg.loaded_app = _VeriFaceASGIMiddleware(cfg.loaded_app)
     while True:
         time.sleep(3600)
