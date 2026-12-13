@@ -16,7 +16,7 @@ jobs:
           python-version: "3.11"
       - name: Install system libs & Python dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends libglib2.0-0 libgl1
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libglib2.0-0 libgl1 libegl1 libgles2
           cd backend
           pip install -r requirements.txt
       - name: Download FaceLandmarker model for API tests
