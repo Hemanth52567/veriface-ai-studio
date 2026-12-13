@@ -1,0 +1,10 @@
+node_modules/
+frontend/dist/
+backend/.venv/
+backend/__pycache__/
+backend/forensics/__pycache__/
+backend/tests/__pycache__/
+.pytest_cache/
+backend/models/*.onnx
+backend/models/*.task
+*.log

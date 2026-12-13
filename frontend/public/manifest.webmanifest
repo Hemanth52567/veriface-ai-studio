@@ -1,0 +1,16 @@
+{
+  "name": "VeriFace AI | Verification Studio",
+  "short_name": "VeriFace AI",
+  "description": "Offline-capable multi-modal deepfake & face verification studio.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080f16",
+  "theme_color": "#77edbe",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

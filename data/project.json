@@ -1,0 +1,15 @@
+{
+  "scenarios": [
+    ["Authentic onboarding", 0.07, "RAW / c23", 72, 0.94, 2.1, 0.86, [0.95, 0.96, 0.93]],
+    ["Face-swap attack", 0.88, "RAW / c23", null, 0.11, 23.5, 0.09, [0.14, 0.07, 0.06]],
+    ["Heavy c40 compression", 0.61, "c40", null, 0.22, 18.9, 0.18, [0.47, 0.19, 0.21]],
+    ["Low light / occlusion", 0.34, "low light", 68, 0.63, 9.4, 0.55, [0.58, 0.71, 0.66]]
+  ],
+  "weights": [0.33, 0.34, 0.33],
+  "c40weights": [0.22, 0.40, 0.38],
+  "datasets": ["FF++ RAW/c23", "FF++ c40", "Celeb-DF", "DFDC", "WildDeepfake"],
+  "targets": [0.982, 0.948, 0.955, 0.939, 0.932],
+  "spatialIllustrative": [0.912, 0.642, 0.731, 0.705, 0.688],
+  "rppgIllustrative": [0.804, 0.780, 0.772, 0.746, 0.759],
+  "ablation": [0.642, 0.815, 0.891, 0.948]
+}
