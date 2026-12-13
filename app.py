@@ -15,8 +15,21 @@ import gradio as gr
 import uvicorn
 from app import app as fastapi_app
 
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zerogpu_probe() -> str:
+        return "VeriFace AI Ready"
+except ImportError:
+    def _zerogpu_probe() -> str:
+        return "VeriFace AI Ready"
+
 with gr.Blocks(title="VeriFace AI") as _gr_app:
     gr.Markdown("# VeriFace AI Verification Studio\nMain studio is served at `/`.")
+    _probe_btn = gr.Button("Status", visible=False)
+    _probe_out = gr.Textbox(visible=False)
+    _probe_btn.click(fn=_zerogpu_probe, outputs=_probe_out)
 
 app = gr.mount_gradio_app(fastapi_app, _gr_app, path="/gradio")
 
