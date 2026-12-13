@@ -1,8 +1,8 @@
 ---
 title: VeriFace AI Verification Studio
 emoji: 🛡️
-colorFrom: teal
-colorTo: slate
+colorFrom: green
+colorTo: gray
 sdk: docker
 app_port: 7860
 startup_duration_timeout: 30m
