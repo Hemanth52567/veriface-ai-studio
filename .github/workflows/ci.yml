@@ -14,8 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install system libs & Python dependencies
         run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libglib2.0-0 libgl1
           cd backend
           pip install -r requirements.txt
       - name: Download FaceLandmarker model for API tests

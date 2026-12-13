@@ -22,4 +22,4 @@ jobs:
             echo "HF_TOKEN secret is not set in GitHub Repository Settings -> Secrets -> Actions."
             exit 1
           fi
-          git push --force "https://Stopcheese:${HF_TOKEN}@huggingface.co/spaces/Stopcheese/veriface-ai-studio" main
+          git push --force "https://Stopcheese:${HF_TOKEN}@huggingface.co/spaces/Stopcheese/veriface-ai-studio" HEAD:refs/heads/main
