@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -12,8 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import gradio as gr
-import uvicorn
-from app import app as fastapi_app
+from app import _background_warmup, app as fastapi_app
 
 try:
     import spaces
@@ -31,9 +32,12 @@ with gr.Blocks(title="VeriFace AI") as _gr_app:
     _probe_out = gr.Textbox(visible=False)
     _probe_btn.click(fn=_zerogpu_probe, outputs=_probe_out)
 
-app = gr.mount_gradio_app(fastapi_app, _gr_app, path="/gradio")
-
 if __name__ == "__main__":
-    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860")
-    print(f"[startup] GRADIO_SERVER_PORT={os.environ.get('GRADIO_SERVER_PORT')} PORT={os.environ.get('PORT')} -> binding {port}", flush=True)
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    # Let Gradio/ZeroGPU negotiate its internal port (7860 is held by ZeroGPU's proxy)
+    _gr_app.launch(server_name="0.0.0.0", prevent_thread_lock=True)
+    gradio_fastapi = getattr(_gr_app, "server_app", None) or getattr(_gr_app, "app", None)
+    if gradio_fastapi is not None:
+        gradio_fastapi.router.routes[0:0] = list(fastapi_app.router.routes)
+    threading.Thread(target=_background_warmup, daemon=True).start()
+    while True:
+        time.sleep(3600)
