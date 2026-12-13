@@ -13,7 +13,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import gradio as gr
-import gradio.routes as gr_routes
+import uvicorn
 from app import _background_warmup, app as fastapi_app
 
 try:
@@ -48,17 +48,16 @@ class _VeriFaceASGIMiddleware:
         await self.gradio_app(scope, receive, send)
 
 
-_orig_build_stack = gr_routes.App.build_middleware_stack
+_orig_config_init = uvicorn.Config.__init__
 
 
-def _patched_build_stack(self):
-    stack = _orig_build_stack(self)
-    if isinstance(self, gr_routes.App):
-        return _VeriFaceASGIMiddleware(stack)
-    return stack
+def _patched_config_init(self, app, *args, **kwargs):
+    if app is not fastapi_app and not isinstance(app, _VeriFaceASGIMiddleware):
+        app = _VeriFaceASGIMiddleware(app)
+    return _orig_config_init(self, app, *args, **kwargs)
 
 
-gr_routes.App.build_middleware_stack = _patched_build_stack
+uvicorn.Config.__init__ = _patched_config_init
 
 if __name__ == "__main__":
     threading.Thread(target=_background_warmup, daemon=True).start()
