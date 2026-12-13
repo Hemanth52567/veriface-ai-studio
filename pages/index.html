@@ -31,7 +31,7 @@
       Sending wake-up signal to Hugging Face Space — cold start typically takes 1–2 minutes.
     </p>
     <div class="bar"><i id="prog"></i></div>
-    <p style="font:12px ui-monospace,monospace" id="timer">Elapsed: 0s · Polling /api/health…</p>
+    <p style="font:12px ui-monospace,monospace" id="timer">Elapsed: 0s · Polling Space readiness…</p>
     <a class="btn" id="openBtn" href="https://stopcheese-veriface-ai-studio.hf.space/">Open Studio Directly →</a>
   </main>
   <script>
@@ -41,24 +41,23 @@
     const timer = document.getElementById('timer');
     const start = Date.now();
 
-    // Trigger wake-up immediately via both fetch and a no-cors ping
+    // Trigger wake-up immediately
     fetch(SPACE_URL + '/', { mode: 'no-cors' }).catch(() => {});
 
     async function poll() {
       const elapsed = Math.round((Date.now() - start) / 1000);
       timer.textContent = `Elapsed: ${elapsed}s · Checking AI engine readiness…`;
       try {
-        const res = await fetch(SPACE_URL + '/api/health', { cache: 'no-store' });
+        const res = await fetch(SPACE_URL + '/gradio_api/info', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
-          if (data.status === 'ok' && data.ready !== false) {
+          if (data && data.named_endpoints) {
             badge.textContent = 'AI ENGINE READY';
             badge.classList.add('ok');
-            msg.textContent = 'Dual-ViT FP32 ensemble & MediaPipe loaded. Redirecting to Verification Studio…';
+            msg.textContent = 'VeriFace AI Verification Studio is online. Redirecting…';
             window.location.replace(SPACE_URL + '/');
             return;
           }
-          timer.textContent = `Elapsed: ${elapsed}s · Server online, loading 487 MB Dual-ViT models…`;
         }
       } catch {
         // Still waking up or sleeping container booting
