@@ -35,8 +35,15 @@ with gr.Blocks(title="VeriFace AI") as _gr_app:
 if __name__ == "__main__":
     # Let Gradio/ZeroGPU negotiate its internal port (7860 is held by ZeroGPU's proxy)
     _gr_app.launch(server_name="0.0.0.0", prevent_thread_lock=True)
-    gradio_fastapi = getattr(_gr_app, "server_app", None) or getattr(_gr_app, "app", None)
-    if gradio_fastapi is not None:
+    srv = getattr(_gr_app, "server", None)
+    cfg = getattr(srv, "config", None)
+    gradio_fastapi = (
+        getattr(cfg, "app", None)
+        or getattr(_gr_app, "server_app", None)
+        or getattr(_gr_app, "app", None)
+    )
+    print(f"[startup] gradio_fastapi={type(gradio_fastapi)}", flush=True)
+    if gradio_fastapi is not None and hasattr(gradio_fastapi, "router"):
         gradio_fastapi.router.routes[0:0] = list(fastapi_app.router.routes)
     threading.Thread(target=_background_warmup, daemon=True).start()
     while True:
