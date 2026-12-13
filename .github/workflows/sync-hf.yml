@@ -16,10 +16,10 @@ jobs:
 
       - name: Push main to Hugging Face Space
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN || secrets.HUGGING_FACE_VERIFACE }}
         run: |
           if [ -z "$HF_TOKEN" ]; then
-            echo "HF_TOKEN secret is not set in GitHub Repository Settings -> Secrets -> Actions."
+            echo "HF_TOKEN (or HUGGING_FACE_VERIFACE) secret is not set in GitHub Repository Settings -> Secrets -> Actions."
             exit 1
           fi
           git push --force "https://Stopcheese:${HF_TOKEN}@huggingface.co/spaces/Stopcheese/veriface-ai-studio" HEAD:refs/heads/main
