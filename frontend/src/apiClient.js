@@ -1,4 +1,9 @@
-import { analyzeBatchInBrowser, analyzeFrameInBrowser } from './localForensics';
+import {
+  analyzeBatchInBrowser,
+  analyzeFrameInBrowser,
+  areBrowserModelsReady,
+  warmupBrowserModels,
+} from './localForensics';
 
 export const IS_LOCAL =
   typeof window !== 'undefined' &&
@@ -11,12 +16,23 @@ export async function fetchHealth() {
     return await resp.json();
   }
 
+  if (!areBrowserModelsReady()) {
+    warmupBrowserModels().catch(() => {});
+    return {
+      status: 'waking',
+      mode: 'browser-ai',
+      trained_weights: true,
+      engine: 'Loading MediaPipe FaceLandmarker + ViT ONNX in browser…',
+    };
+  }
+
   return {
     status: 'ok',
-    mode: 'browser-standalone',
-    trained_weights: false,
-    engine: 'In-Browser Canvas + DSP Forensics (GitHub Pages)',
-    channels: ['spatial-dsp', 'hemodynamics-rppg'],
+    mode: 'browser-ai',
+    trained_weights: true,
+    ai_model: 'Deep-Fake-Detector-v2 (ViT-Base INT8 · In-Browser WASM)',
+    face_mesh_ready: true,
+    channels: ['spatial-vit', 'hemodynamics-pos', 'ocular-iou', 'fusion'],
   };
 }
 

@@ -37,13 +37,13 @@ export default function App() {
         </div>
         <span className={`tag ${backendOnline ? '' : backendWaking ? 'warn' : 'err'}`}>
           {backendOnline
-            ? backendHealth?.mode === 'browser-standalone'
-              ? 'BROWSER STUDIO READY'
+            ? backendHealth?.mode === 'browser-ai'
+              ? 'AI + BROWSER ENGINE READY'
               : backendHealth?.trained_weights
                 ? 'AI + API CONNECTED'
                 : 'API CONNECTED'
             : backendWaking
-              ? 'WAKING CLOUD AI…'
+              ? 'LOADING BROWSER AI…'
               : 'API OFFLINE'}
         </span>
       </header>
