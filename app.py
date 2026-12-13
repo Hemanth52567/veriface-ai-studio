@@ -294,33 +294,14 @@ def batch_api(payload_json: str) -> dict:
     }
 
 
-with gr.Blocks(title="VeriFace AI | Verification Studio", theme=gr.themes.Base()) as demo:
-    gr.Markdown(
-        "# VeriFace AI | Verification Studio\n"
-        "Multi-modal deepfake inspection combining **Dual-ViT FP32 Ensemble** (Spatial AI), "
-        "**POS Hemodynamics (rPPG)**, and **MediaPipe Ocular Corneal Highlights**."
+with gr.Blocks(title="VeriFace AI | Verification Studio", css=".gradio-container{max-width:100%!important;padding:0!important;background:#080f16!important}") as demo:
+    gr.HTML(
+        '<iframe src="https://hemanth52567.github.io/veriface-ai-studio/" '
+        'allow="camera; microphone; clipboard-write; fullscreen" '
+        'style="width:100%;height:100vh;border:0;display:block;background:#080f16;"></iframe>'
     )
-    with gr.Tab("Video Verification"):
-        with gr.Row():
-            vid_in = gr.Video(label="Upload Video or Record")
-            vid_out = gr.Image(label="Tracked Face & Skin ROIs")
-        vid_btn = gr.Button("Analyze Video", variant="primary")
-        vid_md = gr.Markdown("Upload a video and click **Analyze Video**.")
-        vid_json = gr.JSON(label="Detailed Telemetry")
-        vid_btn.click(fn=analyze_video, inputs=vid_in, outputs=[vid_out, vid_md, vid_json])
 
-    with gr.Tab("Image / Webcam Snapshot"):
-        with gr.Row():
-            img_in = gr.Image(label="Camera or Image", sources=["webcam", "upload"], type="numpy")
-            img_out = gr.Image(label="Tracked Face & Skin ROIs")
-        img_btn = gr.Button("Analyze Frame", variant="primary")
-        img_md = gr.Markdown("Capture or upload a face image and click **Analyze Frame**.")
-        with gr.Row():
-            img_dec = gr.JSON(label="Fusion Decision")
-            img_sp = gr.JSON(label="Spatial & AI Details")
-        img_btn.click(fn=analyze_image, inputs=img_in, outputs=[img_out, img_md, img_dec, img_sp])
-
-    with gr.Accordion("API Bridge (for GitHub Pages Frontend)", open=False):
+    with gr.Accordion("API Bridge", open=False, visible=False):
         _api_in = gr.Textbox(visible=False)
         _api_out = gr.JSON(visible=False)
         _api_btn = gr.Button("Analyze API", visible=False)
