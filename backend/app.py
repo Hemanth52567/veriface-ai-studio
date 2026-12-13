@@ -37,6 +37,7 @@ from forensics.spatial import analyze_spatial
 _MODEL_PATH = Path(__file__).resolve().parent / "models" / "face_landmarker.task"
 _mesh_lock = threading.Lock()
 _landmarker = None
+_warmup_done = False
 
 
 def _get_face_landmarker():
@@ -56,10 +57,19 @@ def _get_face_landmarker():
     return _landmarker
 
 
+def _background_warmup() -> None:
+    global _warmup_done
+    try:
+        _get_face_landmarker()
+        warmup_ai_models()
+    finally:
+        _warmup_done = True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    _get_face_landmarker()
-    warmup_ai_models()
+    # Warm up MediaPipe + 487MB Dual-ViT models in background so port binds immediately on HF cold-start
+    threading.Thread(target=_background_warmup, daemon=True).start()
     yield
     global _landmarker
     if _landmarker is not None:
@@ -76,7 +86,9 @@ app.add_middleware(
         "http://localhost:5173",
         "http://127.0.0.1:4173",
         "http://localhost:4173",
+        "https://hemanth52567.github.io",
     ],
+    allow_origin_regex=r"https://.*\.hf\.space",
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
@@ -121,6 +133,7 @@ def health() -> dict:
     """Report backend readiness, pretrained ONNX AI model status, and forensic modules."""
     return {
         "status": "ok",
+        "ready": _warmup_done,
         "mode": "ai+forensics" if is_ai_model_available() else "forensic-heuristic",
         "trained_weights": is_ai_model_available(),
         "ai_model": get_active_model_name(),

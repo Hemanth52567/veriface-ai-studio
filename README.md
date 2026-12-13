@@ -5,6 +5,7 @@ colorFrom: teal
 colorTo: slate
 sdk: docker
 app_port: 7860
+startup_duration_timeout: 30m
 pinned: false
 ---
 
@@ -38,3 +39,6 @@ npm run dev
 ```
 
 Or run `VeriFace-Offline.bat` to launch the production PWA + API on `http://127.0.0.1:8000`.
+
+## Cloud Auto-Sleep & Auto-Wake (Hugging Face Spaces + GitHub Pages)
+- **Hugging Face Spaces**: Set **Sleep time** to `30 minutes` (`1800s`) in Space **Settings → Sleep time**. When a visitor opens the Space URL (or the GitHub Pages auto-waker at `https://hemanth52567.github.io/veriface-ai-studio/`), Hugging Face automatically wakes the container without manual developer intervention, and the backend warms up models in the background so port `7860` passes health checks immediately.
