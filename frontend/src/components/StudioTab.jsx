@@ -572,7 +572,7 @@ export default function StudioTab({ backendOnline, onStatusChange, onLatencySamp
         verdict: 'Collecting evidence',
         detail: backendOnline
           ? 'Center your face; ViT AI + MediaPipe track spatial, rPPG, and corneal highlights.'
-          : 'Backend offline — running client-side green-channel rPPG fallback only.',
+          : 'Loading browser AI models — face tracking & analysis will start automatically.',
         telemetryBand: 'insufficient',
         supporting: [],
         missing: ['1.5s cardiac buffer'],

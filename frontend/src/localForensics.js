@@ -2,28 +2,45 @@
 // MediaPipe FaceLandmarker (478 landmarks) + ViT ONNX Deepfake Classifier + POS rPPG + Ocular IoU + Two-Pass Fusion
 
 import { FilesetResolver, FaceLandmarker } from '@mediapipe/tasks-vision';
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/wasm';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
 let _landmarkerPromise = null;
 let _ortPromise = null;
-let _modelsReady = false;
+let _landmarkerReady = false;
+let _ortReady = false;
+let _lastError = null;
 
-export function areBrowserModelsReady() {
-  return _modelsReady;
+export function getBrowserModelStatus() {
+  return {
+    landmarkerReady: _landmarkerReady,
+    ortReady: _ortReady,
+    ready: _landmarkerReady && _ortReady,
+    error: _lastError,
+  };
 }
 
 export async function warmupBrowserModels() {
-  await Promise.all([getLandmarker(), getOrtSession()]);
-  _modelsReady = true;
+  try {
+    await getLandmarker();
+    _landmarkerReady = true;
+  } catch (err) {
+    _lastError = `MediaPipe: ${err.message || err}`;
+  }
+  try {
+    await getOrtSession();
+    _ortReady = true;
+  } catch (err) {
+    _lastError = `ViT ONNX: ${err.message || err}`;
+  }
 }
 
 async function getLandmarker() {
   if (!_landmarkerPromise) {
     _landmarkerPromise = (async () => {
       const vision = await FilesetResolver.forVisionTasks(`${BASE}wasm/mediapipe`);
-      return await FaceLandmarker.createFromOptions(vision, {
+      const lm = await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath: `${BASE}models/face_landmarker.task`,
         },
@@ -32,7 +49,12 @@ async function getLandmarker() {
         minFaceDetectionConfidence: 0.45,
         minFacePresenceConfidence: 0.45,
       });
-    })();
+      _landmarkerReady = true;
+      return lm;
+    })().catch((err) => {
+      _landmarkerPromise = null;
+      throw err;
+    });
   }
   return _landmarkerPromise;
 }
@@ -40,12 +62,20 @@ async function getLandmarker() {
 async function getOrtSession() {
   if (!_ortPromise) {
     _ortPromise = (async () => {
-      ort.env.wasm.wasmPaths = `${BASE}wasm/ort/`;
+      ort.env.wasm.wasmPaths = {
+        wasm: `${BASE}wasm/ort/ort-wasm-simd-threaded.wasm`,
+        mjs: `${BASE}wasm/ort/ort-wasm-simd-threaded.mjs`,
+      };
       ort.env.wasm.numThreads = 1;
-      return await ort.InferenceSession.create(`${BASE}models/deepfake_vit_int8.onnx`, {
+      const sess = await ort.InferenceSession.create(`${BASE}models/deepfake_vit_int8.onnx`, {
         executionProviders: ['wasm'],
       });
-    })();
+      _ortReady = true;
+      return sess;
+    })().catch((err) => {
+      _ortPromise = null;
+      throw err;
+    });
   }
   return _ortPromise;
 }
@@ -427,6 +457,32 @@ function fuseClient(faceDetected, spatial, rppg, ocular, aiHistory) {
   }
 
   const compression = spatial.compression_tier;
+  const hasAi = spatial.trained_weights && spatial.ai_real_prob != null;
+  if (!hasAi) {
+    const supporting = [`Spatial texture (${compression}, Laplacian ${spatial.edge_variance.toFixed(1)})`];
+    const missing = ['ViT AI model (loading…)'];
+    if (rppg.rppg_authenticity != null) {
+      supporting.push(`Hemodynamics (${rppg.bpm ?? '—'} BPM, coh ${rppg.coherence.toFixed(2)}${rppg.provisional ? ', provisional' : ''})`);
+    } else {
+      missing.push(`Hemodynamics (${rppg.reason})`);
+    }
+    if (ocular.ocular_authenticity != null) {
+      supporting.push(`Ocular highlights (IoU ${ocular.eye_iou.toFixed(2)}, div ${ocular.divergence_deg.toFixed(1)}°)`);
+    } else {
+      missing.push('Paired corneal eye highlights');
+    }
+    return {
+      verdict: 'Tracking active · loading AI classifier…',
+      label: 'MediaPipe active · ViT ONNX downloading',
+      fusion_score: null,
+      smoothed_ai_real: null,
+      telemetry_band: 'insufficient',
+      supporting_signals: supporting,
+      missing_signals: missing,
+      review_actions: [],
+      detail: 'Live face, forehead/cheek ROIs, ocular highlights, and rPPG are active while the 87 MB ViT model finishes loading.',
+    };
+  }
   const baseW = compression === 'c40' ? { spatial: 0.44, rppg: 0.28, ocular: 0.28 } : { spatial: 0.56, rppg: 0.22, ocular: 0.22 };
   const hist = [...(aiHistory || []).slice(-11), spatial.ai_real_prob];
   const smoothedAiReal = hist.reduce((a, b) => a + b, 0) / hist.length;
@@ -559,7 +615,17 @@ export async function analyzeFrameInBrowser(payload) {
   if (faceDetected) {
     rois = extractRois(faces[0]);
     ocular = analyzeOcularClient(gray, w, h, faces[0], payload.iris_history);
-    aiRes = await runVitOnFaceCrop(canvas, w, h, rois.face_bbox);
+    if (_ortReady) {
+      try {
+        aiRes = await runVitOnFaceCrop(canvas, w, h, rois.face_bbox);
+      } catch (err) {
+        _lastError = `ViT run: ${err.message || err}`;
+      }
+    } else {
+      getOrtSession().catch((err) => {
+        _lastError = `ViT ONNX: ${err.message || err}`;
+      });
+    }
   }
 
   const artifactScore =
@@ -582,7 +648,6 @@ export async function analyzeFrameInBrowser(payload) {
 
   const rppg = computeClientRppg(payload.times, payload.green, payload.rgb);
   const decision = fuseClient(faceDetected, spatial, rppg, ocular, payload.ai_history);
-  _modelsReady = true;
 
   return {
     face: faceDetected,
