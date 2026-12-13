@@ -34,5 +34,6 @@ with gr.Blocks(title="VeriFace AI") as _gr_app:
 app = gr.mount_gradio_app(fastapi_app, _gr_app, path="/gradio")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "7860"))
+    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860")
+    print(f"[startup] GRADIO_SERVER_PORT={os.environ.get('GRADIO_SERVER_PORT')} PORT={os.environ.get('PORT')} -> binding {port}", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=port)
