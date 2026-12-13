@@ -14,6 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 import gradio as gr
 import gradio.routes as gr_routes
+from starlette.middleware.base import BaseHTTPMiddleware
 from app import _background_warmup, app as fastapi_app
 
 try:
@@ -32,12 +33,28 @@ with gr.Blocks(title="VeriFace AI") as _gr_app:
     _probe_out = gr.Textbox(visible=False)
     _probe_btn.click(fn=_zerogpu_probe, outputs=_probe_out)
 
+
+class _VeriFaceASGIMiddleware:
+    """Route all VeriFace PWA & /api traffic to FastAPI, leaving /gradio to Gradio."""
+
+    def __init__(self, app):
+        self.gradio_app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            path = scope.get("path", "/")
+            if not (path.startswith("/gradio") or path.startswith("/queue")):
+                await fastapi_app(scope, receive, send)
+                return
+        await self.gradio_app(scope, receive, send)
+
+
 _orig_create_app = gr_routes.App.create_app
 
 
 def _patched_create_app(*args, **kwargs):
     g_app = _orig_create_app(*args, **kwargs)
-    g_app.router.routes[0:0] = list(fastapi_app.router.routes)
+    g_app.add_middleware(_VeriFaceASGIMiddleware)
     return g_app
 
 
