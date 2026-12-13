@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import sys
 import threading
@@ -199,6 +201,99 @@ def analyze_video(video_path: str):
     return last_annotated, summary, {"decision": dec_final, "hemodynamics": rppg_final, "ocular": oc}
 
 
+@_GPU_DECORATOR
+def analyze_api(payload_json: str) -> dict:
+    """JSON API endpoint for the GitHub Pages React studio."""
+    _ensure_ready()
+    t0 = time.perf_counter()
+    req = json.loads(payload_json)
+    b64 = req.get("jpeg", "")
+    if "," in b64:
+        b64 = b64.split(",", 1)[1]
+    raw = base64.b64decode(b64, validate=True)
+    img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("Invalid JPEG")
+
+    res = _analyze_bgr_frame(
+        img,
+        times=req.get("times") or [],
+        green=req.get("green") or [],
+        rgb=req.get("rgb") or None,
+        ai_history=req.get("ai_history") or None,
+    )
+    # Include ear/head_yaw/overlays/iris_history support via analyze_ocular
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    rgb_img = np.ascontiguousarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_img)
+    with _LOCK:
+        det = _LANDMARKER.detect(mp_image)
+    faces = det.face_landmarks or []
+    ocular_res = res["ocular"]
+    if faces and req.get("iris_history"):
+        ocular_res = analyze_ocular(gray, faces[0], iris_history=req.get("iris_history"))
+        res["decision"] = fuse_evidence(
+            True, res["spatial"], res["hemodynamics"], ocular_res, ai_history=req.get("ai_history") or None
+        )
+
+    return {
+        "face": res["rois"] is not None,
+        "latency_ms": round((time.perf_counter() - t0) * 1000),
+        "rois": res["rois"],
+        "spatial": res["spatial"],
+        "hemodynamics": res["hemodynamics"],
+        "ocular": ocular_res,
+        "decision": res["decision"],
+    }
+
+
+@_GPU_DECORATOR
+def batch_api(payload_json: str) -> dict:
+    """Batch JSON API endpoint for multi-frame video timeline scan."""
+    _ensure_ready()
+    t0 = time.perf_counter()
+    req = json.loads(payload_json)
+    results = []
+    ai_reals = []
+    for item in req.get("frames", [])[:12]:
+        b64 = item.get("jpeg", "")
+        if "," in b64:
+            b64 = b64.split(",", 1)[1]
+        raw = base64.b64decode(b64, validate=True)
+        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            continue
+        res = _analyze_bgr_frame(img)
+        sp = res["spatial"]
+        if sp.get("ai_real_prob") is not None:
+            ai_reals.append(sp["ai_real_prob"])
+        results.append({
+            "time_s": round(float(item.get("time_s", 0.0)), 2),
+            "face": res["rois"] is not None,
+            "ai_real_prob": sp.get("ai_real_prob"),
+            "artifact_score": sp["artifact_score"],
+            "compression_tier": sp["compression_tier"],
+        })
+
+    avg_real = round(sum(ai_reals) / len(ai_reals), 4) if ai_reals else None
+    verdict = (
+        "No faces detected across sampled frames"
+        if avg_real is None
+        else "Verified: likely authentic"
+        if avg_real >= 0.68
+        else "Flagged: likely deepfake"
+        if avg_real < 0.42
+        else "Borderline: manual review"
+    )
+    return {
+        "frames": results,
+        "faces_found": len(ai_reals),
+        "avg_ai_real": avg_real,
+        "verdict": verdict,
+        "latency_ms": round((time.perf_counter() - t0) * 1000),
+    }
+
+
 with gr.Blocks(title="VeriFace AI | Verification Studio", theme=gr.themes.Base()) as demo:
     gr.Markdown(
         "# VeriFace AI | Verification Studio\n"
@@ -224,6 +319,14 @@ with gr.Blocks(title="VeriFace AI | Verification Studio", theme=gr.themes.Base()
             img_dec = gr.JSON(label="Fusion Decision")
             img_sp = gr.JSON(label="Spatial & AI Details")
         img_btn.click(fn=analyze_image, inputs=img_in, outputs=[img_out, img_md, img_dec, img_sp])
+
+    with gr.Accordion("API Bridge (for GitHub Pages Frontend)", open=False):
+        _api_in = gr.Textbox(visible=False)
+        _api_out = gr.JSON(visible=False)
+        _api_btn = gr.Button("Analyze API", visible=False)
+        _api_btn.click(fn=analyze_api, inputs=_api_in, outputs=_api_out, api_name="analyze_api")
+        _batch_btn = gr.Button("Batch API", visible=False)
+        _batch_btn.click(fn=batch_api, inputs=_api_in, outputs=_api_out, api_name="batch_api")
 
 if __name__ == "__main__":
     demo.launch()

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { fetchHealth } from './apiClient';
 import StudioTab from './components/StudioTab';
 import BenchmarksTab from './components/BenchmarksTab';
 import GuideTab from './components/GuideTab';
@@ -12,9 +13,7 @@ export default function App() {
 
   const checkHealth = useCallback(async () => {
     try {
-      const resp = await fetch('/api/health', { signal: AbortSignal.timeout(2500) });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
+      const data = await fetchHealth();
       setBackendHealth(data);
     } catch (err) {
       setBackendHealth({ status: 'offline', error: err.message });
@@ -23,11 +22,12 @@ export default function App() {
 
   useEffect(() => {
     checkHealth();
-    const timer = setInterval(checkHealth, 10000);
+    const timer = setInterval(checkHealth, 6000);
     return () => clearInterval(timer);
   }, [checkHealth]);
 
   const backendOnline = backendHealth?.status === 'ok';
+  const backendWaking = backendHealth?.status === 'waking';
 
   return (
     <main id="app">
@@ -35,12 +35,14 @@ export default function App() {
         <div className="brand">
           <span className="mark">Vf</span>VeriFace AI
         </div>
-        <span className={`tag ${backendOnline ? '' : 'err'}`}>
+        <span className={`tag ${backendOnline ? '' : backendWaking ? 'warn' : 'err'}`}>
           {backendOnline
             ? backendHealth?.trained_weights
               ? 'AI + API CONNECTED'
               : 'API CONNECTED'
-            : 'API OFFLINE'}
+            : backendWaking
+              ? 'WAKING CLOUD AI…'
+              : 'API OFFLINE'}
         </span>
       </header>
 

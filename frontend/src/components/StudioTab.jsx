@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { analyzeBatch, analyzeFrame } from '../apiClient';
 import {
   INSPECTION_MODES,
   SCENARIOS,
@@ -283,24 +284,14 @@ export default function StudioTab({ backendOnline, onStatusChange, onLatencySamp
         cap.getContext('2d').drawImage(v, 0, 0, cap.width, cap.height);
         const jpeg = cap.toDataURL('image/jpeg', 0.82).split(',')[1];
 
-        const resp = await fetch('/api/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jpeg,
-            times: timesRef.current,
-            green: greenRef.current,
-            rgb: rgbRef.current,
-            iris_history: irisHistRef.current,
-            ai_history: aiHistRef.current,
-          }),
-          signal: AbortSignal.timeout(10000),
+        const d = await analyzeFrame({
+          jpeg,
+          times: timesRef.current,
+          green: greenRef.current,
+          rgb: rgbRef.current,
+          iris_history: irisHistRef.current,
+          ai_history: aiHistRef.current,
         });
-
-        if (!resp.ok) {
-          throw new Error(`API returned ${resp.status}`);
-        }
-        const d = await resp.json();
         if (token !== genRef.current) return;
 
         onLatencySample?.(d.latency_ms);
@@ -630,14 +621,7 @@ export default function StudioTab({ backendOnline, onStatusChange, onLatencySamp
         });
       }
 
-      const resp = await fetch('/api/analyze/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ frames }),
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!resp.ok) throw new Error(`Batch API returned ${resp.status}`);
-      const data = await resp.json();
+      const data = await analyzeBatch({ frames });
       setBatchScan({ running: false, data });
       appendLog(
         `Multi-frame scan (${data.faces_found}/6 faces): avg ${data.avg_ai_real != null ? `${(data.avg_ai_real * 100).toFixed(0)}% real` : 'N/A'} → ${data.verdict}`

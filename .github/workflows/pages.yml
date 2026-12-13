@@ -1,4 +1,4 @@
-name: Deploy GitHub Pages Auto-Waker
+name: Deploy GitHub Pages Studio
 
 on:
   push:
@@ -22,11 +22,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build React Studio for GitHub Pages
+        env:
+          VITE_BASE: /veriface-ai-studio/
+        run: |
+          cd frontend
+          npm ci
+          npm run build
       - uses: actions/configure-pages@v5
         with:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages
+          path: frontend/dist
       - id: deployment
         uses: actions/deploy-pages@v4
